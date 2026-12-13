@@ -62,9 +62,8 @@ jobs:
           MAX_POSTS_PER_RUN: "20"
           MAX_PAGES_PER_RUN: "80"
           MAX_CANDIDATES_PER_SOURCE: "40"
-
-          MIN_RATING: "0"
-                      DRY_RUN: "${{ vars.DRY_RUN == '0' && '0' || '1' }}"
+          
+          DRY_RUN: "${{ vars.DRY_RUN == '0' && '0' || '1' }}"
         run: python main.py
 
       - name: Save state
