@@ -26,7 +26,7 @@ import state
 load_dotenv()
 
 LOG_FILE = Path(os.getenv("LOG_FILE", "state/bot.log"))
-DRY_RUN = os.getenv("DRY_RUN", "0").strip() == "1"
+DRY_RUN = os.getenv("DRY_RUN", "1").strip() != "0"
 
 SOURCES = [
     s.strip().rstrip("/")
