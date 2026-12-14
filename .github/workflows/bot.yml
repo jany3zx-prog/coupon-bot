@@ -56,12 +56,12 @@ jobs:
           PROXY_URL: ${{ secrets.PROXY_URL }}
           ALLOW_PRACTICE_TESTS: "1"
           ALLOWED_LANGS: "en,ar"
-          MIN_RATING: "0"
-          MIN_DURATION_HOURS: "0"
-          MIN_ESTABLISHED_STUDENTS: "0"
+          MIN_RATING: "3"
+          MIN_DURATION_HOURS: "0.5"
+          MIN_ESTABLISHED_STUDENTS: "20"
           MAX_POSTS_PER_RUN: "20"
           MAX_PAGES_PER_RUN: "80"
-          MAX_CANDIDATES_PER_SOURCE: "40"
+          MAX_CANDIDATES_PER_SOURCE: "100"
           
           DRY_RUN: "${{ vars.DRY_RUN == '0' && '0' || '1' }}"
         run: python main.py
