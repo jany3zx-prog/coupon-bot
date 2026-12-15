@@ -54,14 +54,14 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PROXY_URL: ${{ secrets.PROXY_URL }}
-          ALLOW_PRACTICE_TESTS: "1"
+          ALLOW_PRACTICE_TESTS: "0"
           ALLOWED_LANGS: "en,ar"
-          MIN_RATING: "3"
-          MIN_DURATION_HOURS: "0.5"
-          MIN_ESTABLISHED_STUDENTS: "20"
-          MAX_POSTS_PER_RUN: "20"
-          MAX_PAGES_PER_RUN: "80"
-          MAX_CANDIDATES_PER_SOURCE: "100"
+          MIN_RATING: "4"
+          MIN_DURATION_HOURS: "2"
+          MIN_ESTABLISHED_STUDENTS: "100"
+          MAX_POSTS_PER_RUN: "3"
+          MAX_PAGES_PER_RUN: "50"
+          MAX_CANDIDATES_PER_SOURCE: "10"
           
           DRY_RUN: "${{ vars.DRY_RUN == '0' && '0' || '1' }}"
         run: python main.py
