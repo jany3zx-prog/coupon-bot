@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import quote, urljoin, urlparse
+from urllib.parse import quote, unquote, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 from curl_cffi import requests as http
@@ -187,6 +187,8 @@ UDEMY_LINK_RE = re.compile(
     r"https?://(?:www\.)?udemy\.com/course/([a-zA-Z0-9_-]+)/?\?[^\"'\s<>]*\bcouponCode=([A-Za-z0-9_-]+)"
 )
 OUT_PHP_RE = re.compile(r"[^\s\"'<>]*scripts/udemy/out\.php\?go=[^\s\"'<>]+")
+DISCO_GO_RE = re.compile(r"https?://(?:www\.)?discudemy\.com/go/[^\s\"'<>]+")
+AFFILIATE_LINK_RE = re.compile(r"https?://trk\.udemy\.com/[^\s\"'<>]+")
 RSS_ITEM_RE = re.compile(r"<item>(.*?)</item>", re.S | re.I)
 RSS_LINK_RE = re.compile(r"<link>\s*([^<\s]+)\s*</link>", re.I)
 RSS_DATE_RE = re.compile(r"<pubDate>\s*([^<]+)\s*</pubDate>", re.I)
@@ -250,6 +252,29 @@ def resolve_out_php(redirect_url: str) -> tuple[str, str] | None:
     return match.group(1), match.group(2)
 
 
+def resolve_page_link(page_url: str) -> tuple[str, str] | None:
+    """Fetch an interstitial page and pull the Udemy coupon out of its body."""
+    COUNTER["pages"] += 1
+    try:
+        resp = SESSION.get(page_url, allow_redirects=True, timeout=20)
+    except RequestsError as err:
+        log.warning("interstitial fetch failed for %s: %s", page_url, err)
+        return None
+
+    final_url = unquote(html.unescape(str(getattr(resp, "url", "") or "")))
+    match = UDEMY_LINK_RE.search(final_url)
+    if match:
+        return match.group(1), match.group(2)
+
+    body = html.unescape(resp.text or "")
+    match = UDEMY_LINK_RE.search(body)
+    if not match:
+        match = UDEMY_LINK_RE.search(unquote(body))
+    if not match:
+        return None
+    return match.group(1), match.group(2)
+
+
 def extract_udemy_target(raw_html: str, post_url: str) -> tuple[str, str] | None:
     """
     Extract (slug, coupon_code) from isolated article HTML.
@@ -271,6 +296,32 @@ def extract_udemy_target(raw_html: str, post_url: str) -> tuple[str, str] | None
     for slug, coupon in direct_matches:
         if slugs_match(post_url, slug):
             return slug, coupon
+
+    # 1b. Affiliate wrappers (trk.udemy.com/...) keep the coupon percent-encoded.
+    # They usually sit in an enrollment CTA outside the article body, so scan
+    # the whole page and still guard with slug matching.
+    affiliate_pairs: list[tuple[str, str]] = []
+    seen_affiliate: set[tuple[str, str]] = set()
+    for match in AFFILIATE_LINK_RE.finditer(html.unescape(raw_html)):
+        decoded = unquote(html.unescape(match.group(0)))
+        for inner in UDEMY_LINK_RE.finditer(decoded):
+            pair = (inner.group(1), inner.group(2))
+            if pair not in seen_affiliate:
+                seen_affiliate.add(pair)
+                affiliate_pairs.append(pair)
+
+    if len(affiliate_pairs) == 1:
+        return affiliate_pairs[0]
+    for slug, coupon in affiliate_pairs:
+        if slugs_match(post_url, slug):
+            return slug, coupon
+
+    # 1c. Discudemy hides the coupon behind a /go/<slug> interstitial page
+    if "discudemy.com" in urlparse(post_url).netloc:
+        for match in DISCO_GO_RE.finditer(scoped):
+            resolved = resolve_page_link(urljoin(post_url, match.group(0)))
+            if resolved:
+                return resolved
 
     # 2. Redirect wrappers (e.g. CouponScorpion scripts/udemy/out.php?go=...)
     redirects: list[str] = []
